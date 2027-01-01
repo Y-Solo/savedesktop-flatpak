@@ -1,4 +1,4 @@
-name: Build and publish Save Desktop (Y-Solo fork)
+name: Build and publish Save Desktop Flatpak
 
 on:
   push:
@@ -19,7 +19,7 @@ permissions:
   issues: write
 
 concurrency:
-  group: ysolo-savedesktop-publish
+  group: savedesktop-flatpak-publish
   cancel-in-progress: false
 
 jobs:
@@ -42,6 +42,9 @@ jobs:
           set -euo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # Keep the fork's French README when merging upstream.
+          git config merge.keepour.driver true
+          echo "README.md merge=keepour" >> .git/info/attributes
           git remote add upstream https://github.com/vikdevelop/SaveDesktop.git 2>/dev/null || true
           git fetch upstream main
           if git merge-base --is-ancestor upstream/main HEAD; then
@@ -95,13 +98,13 @@ jobs:
             --repo=repo --gpg-sign="$GPG_KEY_ID" \
             build-dir io.github.ysolo.SaveDesktop.json
           flatpak build-update-repo --gpg-sign="$GPG_KEY_ID" \
-            --title="Save Desktop (Y-Solo)" \
-            --comment="Personal fork of Save Desktop for Y-Solo's setup" \
-            --description="Personal fork of Save Desktop: Flatpak remotes and local bundles, wallpapers referenced from dconf, automatic sync with vikdevelop/SaveDesktop." \
+            --title="Save Desktop (personal)" \
+            --comment="Personal Save Desktop fork Flatpak (custom remotes, local bundles, dconf wallpapers)" \
+            --description="Personal fork of Save Desktop: complete Flatpak backup (remotes, exact refs, local bundles), wallpapers referenced from dconf, automatically synced with vikdevelop/SaveDesktop." \
             --homepage="https://github.com/${GITHUB_REPOSITORY}" \
             --icon="https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/main/data/icons/hicolor/scalable/apps/io.github.ysolo.SaveDesktop.svg" \
             repo
-          flatpak build-bundle repo SaveDesktop-Y-Solo-x86_64.flatpak io.github.ysolo.SaveDesktop
+          flatpak build-bundle repo io.github.ysolo.SaveDesktop.flatpak io.github.ysolo.SaveDesktop
 
       - name: Prepare GitHub Pages content
         env:
@@ -113,11 +116,11 @@ jobs:
           PAGES_URL="https://${GITHUB_REPOSITORY_OWNER}.github.io/${GITHUB_REPOSITORY#*/}/"
           cat > repo/savedesktop.flatpakrepo <<EOF2
           [Flatpak Repo]
-          Title=Save Desktop (Y-Solo)
+          Title=Save Desktop (personal)
           Url=${PAGES_URL}
           Homepage=https://github.com/${GITHUB_REPOSITORY}
-          Comment=Personal fork of Save Desktop for Y-Solo's setup
-          Description=Flatpak remotes and local bundles, wallpapers referenced from dconf, automatic sync with vikdevelop/SaveDesktop.
+          Comment=Personal Save Desktop fork Flatpak (custom remotes, local bundles, dconf wallpapers)
+          Description=Complete Flatpak backup (remotes, exact refs, local bundles), wallpapers referenced from dconf, automatically synced with vikdevelop/SaveDesktop.
           Icon=https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/main/data/icons/hicolor/scalable/apps/io.github.ysolo.SaveDesktop.svg
           GPGKey=${GPG_B64}
           EOF2
@@ -135,5 +138,5 @@ jobs:
       - name: Upload Flatpak bundle artifact
         uses: actions/upload-artifact@v4
         with:
-          name: SaveDesktop-Y-Solo-flatpak
-          path: SaveDesktop-Y-Solo-x86_64.flatpak
+          name: SaveDesktop-flatpak
+          path: io.github.ysolo.SaveDesktop.flatpak
