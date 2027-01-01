@@ -123,12 +123,12 @@ sont ignorées pour ne pas alourdir l'archive.
   `~/.local/share`), `~/.local/share/flatpak:ro`, `/var/lib/flatpak:ro`,
   `~/.var/app:ro` et `--talk-name=org.freedesktop.Flatpak` pour interroger le
   Flatpak de l'hôte via `flatpak-spawn --host`.
-- L'interface et les textes restent ceux de Save Desktop ; le suffixe Flatpak
-  affiché est `(Y-Solo)`.
+- L'interface et les textes restent ceux de Save Desktop ; l'application
+  s'affiche simplement comme **Save Desktop**.
 
 ## Utilisation
 
-- Lancer **Save Desktop (Y-Solo)** depuis le menu des applications, ou
+- Lancer **Save Desktop** depuis le menu des applications, ou
   `flatpak run io.github.ysolo.SaveDesktop`.
 - Données / cache du fork : `~/.var/app/io.github.ysolo.SaveDesktop/`.
 - Mise à jour manuelle : `flatpak update --user io.github.ysolo.SaveDesktop`.
