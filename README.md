@@ -128,6 +128,17 @@ hors de `~/.local/share/backgrounds` et `~/.local/share/wallpapers` (par exemple
 de la machine cible par Save Desktop). Les images système (`/usr/share/...`)
 sont ignorées pour ne pas alourdir l'archive.
 
+### Restauration sur un autre compte utilisateur
+
+Les chemins `/home/<ancien_utilisateur>` (ou `/var/home/...`) sont réécrits
+vers le home du compte cible dans `dconf-settings.ini`, `bookmarks` et les
+autres fichiers texte de configuration (`.xml`, `.ini`, `.conf`, `.cfg`,
+`.desktop`, `.json`, `.vdf`, `.xbel`), sans toucher aux fichiers binaires.
+Les favoris Nautilus (`~/.config/gtk-3.0/bookmarks`) sont **fusionnés** avec
+ceux déjà présents sur la machine cible au lieu de les écraser : les dossiers
+favoris du compte cible sont conservés, ceux de l'archive sont ajoutés avec le
+bon home.
+
 ### Identité et permissions
 
 - Identifiant `io.github.ysolo.SaveDesktop`, icône, fichier `.desktop`,

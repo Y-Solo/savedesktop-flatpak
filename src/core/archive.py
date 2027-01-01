@@ -202,8 +202,14 @@ class Unpack:
 
             print("Removed org/gnome/portal/filechooser from dconf-settings.ini")
             
-    # Replace original /home/$USER path with actual path in the dconf-settings.ini file and other XML files
-    def _replace_home_in_files(self, root, home, patterns=(".xml", ".ini")):
+    # Replace original /home/$USER path with actual path in the dconf-settings.ini
+    # file, bookmarks and other text configuration files.
+    TEXT_CONFIG_NAMES = ("bookmarks", "user-dirs.dirs")
+    TEXT_CONFIG_SUFFIXES = (
+        ".xml", ".ini", ".conf", ".cfg", ".desktop", ".json", ".vdf", ".xbel",
+    )
+
+    def _replace_home_in_files(self, root, home, patterns=None):
         # Define a regular expression as binary (prefix "b")
         regex = re.compile(br"""(?:/var)?/home/[^/\s'"\\<>]+(?=/|['"<>\s]|$)""")
         # Convert the target path to bytes in UTF-8 encoding (which is the most common encoding for paths)
@@ -211,20 +217,29 @@ class Unpack:
 
         for dirpath, _, filenames in os.walk(root):
             for filename in filenames:
-                if filename.endswith(patterns):
-                    path = os.path.join(dirpath, filename)
+                is_config = (
+                    filename in self.TEXT_CONFIG_NAMES
+                    or filename.endswith(self.TEXT_CONFIG_SUFFIXES)
+                    or (patterns is not None and filename.endswith(patterns))
+                )
+                if not is_config:
+                    continue
+                path = os.path.join(dirpath, filename)
 
+                try:
                     # Read in binary ("rb")—encoding is ignored, and no error occurs
                     with open(path, "rb") as f:
                         text_bytes = f.read()
+                except OSError:
+                    continue
 
-                    new_bytes = regex.sub(lambda _: home_bytes, text_bytes)
+                new_bytes = regex.sub(lambda _: home_bytes, text_bytes)
 
-                    if new_bytes != text_bytes:
-                        # Write in binary ("wb")— preserve the original structure
-                        with open(path, "wb") as f:
-                            f.write(new_bytes)
-                        print(f"Updated /home/$USER path in: {path}")
+                if new_bytes != text_bytes:
+                    # Write in binary ("wb")— preserve the original structure
+                    with open(path, "wb") as f:
+                        f.write(new_bytes)
+                    print(f"Updated /home/$USER path in: {path}")
 
 
     # Copy the user-defined folder to the cache directory

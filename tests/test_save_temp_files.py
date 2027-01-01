@@ -226,6 +226,62 @@ class FlatpakDataTarTest(_TempDirTest):
         run.assert_not_called()
 
 
+class HomeReplacementTest(_TempDirTest):
+    def test_home_paths_are_replaced_in_dconf_and_bookmarks(self):
+        root = self.tmp / "archive"
+        dconf = root / "General" / "dconf-settings.ini"
+        dconf.parent.mkdir(parents=True)
+        dconf.write_text(
+            "[org/gnome/desktop/background]\n"
+            "picture-uri='file:///home/olduser/.local/share/backgrounds/bg.jpg'\n",
+            encoding="utf-8",
+        )
+        bookmarks = root / "General" / "gtk-3.0" / "bookmarks"
+        bookmarks.parent.mkdir(parents=True)
+        bookmarks.write_text(
+            "file:///home/olduser/Documents\nfile:///home/olduser/Images\n",
+            encoding="utf-8",
+        )
+        binary = root / "General" / "icon.png"
+        binary.write_bytes(b"\x89PNG\r\n/home/olduser/inside-binary")
+
+        unpack = ARCHIVE.Unpack.__new__(ARCHIVE.Unpack)
+        unpack._replace_home_in_files(str(root), Path("/home/newuser"))
+
+        self.assertIn("file:///home/newuser/.local/share/backgrounds/bg.jpg", dconf.read_text())
+        self.assertEqual(
+            bookmarks.read_text().splitlines(),
+            ["file:///home/newuser/Documents", "file:///home/newuser/Images"],
+        )
+        self.assertEqual(binary.read_bytes(), b"\x89PNG\r\n/home/olduser/inside-binary")
+
+
+class BookmarkMergeTest(_TempDirTest):
+    def test_bookmarks_are_merged_with_target_user_bookmarks(self):
+        home = self.tmp / "home"
+        target = home / ".config" / "gtk-3.0" / "bookmarks"
+        target.parent.mkdir(parents=True)
+        target.write_text(
+            "file:///home/newuser/Documents\nfile:///home/newuser/Custom\n",
+            encoding="utf-8",
+        )
+        source = Path("General") / "gtk-3.0" / "bookmarks"
+        source.parent.mkdir(parents=True)
+        source.write_text(
+            "file:///home/newuser/Documents\nfile:///home/newuser/Images\n",
+            encoding="utf-8",
+        )
+
+        with mock.patch.object(DE_CONFIG, "home", home), \
+                mock.patch.object(DE_CONFIG, "settings", {"save-bookmarks": True}):
+            DE_CONFIG.import_bookmarks()
+
+        lines = target.read_text(encoding="utf-8").splitlines()
+        self.assertIn("file:///home/newuser/Custom", lines)
+        self.assertIn("file:///home/newuser/Images", lines)
+        self.assertEqual(lines.count("file:///home/newuser/Documents"), 1)
+
+
 class WorkspaceCleanupTest(_TempDirTest):
     def setUp(self):
         super().setUp()

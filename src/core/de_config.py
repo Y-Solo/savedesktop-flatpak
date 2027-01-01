@@ -176,15 +176,51 @@ def save_bookmarks():
     if settings["save-bookmarks"]:
         safe_copy(f"{home}/.config/gtk-3.0/bookmarks", "General/gtk-3.0/bookmarks")
 
+def _merge_bookmarks(src, dst):
+    """Add archived bookmarks to the target user's bookmarks without dropping theirs."""
+    if not os.path.isfile(src):
+        print(f"[SKIP] File not found: {src}")
+        return
+    try:
+        with open(src, "r", encoding="utf-8", errors="replace") as f:
+            incoming = [line.rstrip("\r\n") for line in f]
+    except OSError as exc:
+        print(f"[ERR] Could not read bookmarks {src}: {exc}")
+        return
+
+    existing = []
+    if os.path.isfile(dst):
+        try:
+            with open(dst, "r", encoding="utf-8", errors="replace") as f:
+                existing = [line.rstrip("\r\n") for line in f]
+        except OSError:
+            existing = []
+
+    seen = {line for line in existing if line.strip()}
+    merged = list(existing)
+    for line in incoming:
+        if line.strip() and line not in seen:
+            merged.append(line)
+            seen.add(line)
+
+    if merged == existing:
+        print(f"[OK] Bookmarks already up to date: {dst}")
+        return
+    os.makedirs(os.path.dirname(dst), exist_ok=True)
+    with open(dst, "w", encoding="utf-8") as f:
+        f.write("\n".join(merged) + "\n")
+    print(f"[OK] Merged bookmarks: {src} → {dst}")
+
+
 def import_bookmarks():
     if os.path.exists("General"):
         safe_copytree("General/gtk-4.0", f"{home}/.config/gtk-4.0", )
         if settings["save-bookmarks"]:
-            safe_copy("General/gtk-3.0/bookmarks", f"{home}/.config/gtk-3.0/bookmarks")
+            _merge_bookmarks("General/gtk-3.0/bookmarks", f"{home}/.config/gtk-3.0/bookmarks")
     else:
         safe_copytree("gtk-4.0", f"{home}/.config/gtk-4.0", )
         if settings["save-bookmarks"]:
-            safe_copy("gtk-3.0/bookmarks", f"{home}/.config/gtk-3.0/bookmarks")
+            _merge_bookmarks("gtk-3.0/bookmarks", f"{home}/.config/gtk-3.0/bookmarks")
 
 # ------------------------
 # Desktop folder
