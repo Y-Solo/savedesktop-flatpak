@@ -101,6 +101,14 @@ compatible avec les anciennes archives), la sauvegarde écrit
   comme avant (hors caches, applications décochées exclues), tout comme les
   options « Conserver les applications et données existantes » et la
   désinstallation des applications absentes de l'archive.
+- **Steam** : les jeux et fichiers clients/runtime de
+  `~/.var/app/com.valvesoftware.Steam` ne sont jamais copiés (sinon l'archive
+  dépasse plusieurs centaines de Go). Seuls les données de compte et éléments
+  utiles sont conservés : `config/` (hors `htmlcache`), `userdata/`,
+  `steamapps/appmanifest_*.acf`, `steamapps/libraryfolders.vdf`, `local.vdf`
+  et les sauvegardes hors Steam comme `Zomboid/`. Steam retélécharge jeux et
+  runtime à la première utilisation sur la machine cible ; les exclusions sont
+  calculées dynamiquement pour couvrir les futures versions de Steam.
 
 Le plan est lu par `flatpaks_installer.py` lancé au premier login après
 l'import ; les anciennes archives sans `flatpaks.json` retombent sur les

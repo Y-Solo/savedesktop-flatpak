@@ -1,7 +1,7 @@
 import os, shutil, subprocess, json, glob, re
 from gi.repository import GLib
 from savedesktop.globals import *
-from savedesktop.core.flatpak_backup import save_flatpaks
+from savedesktop.core.flatpak_backup import save_flatpaks, steam_excluded_paths
 from savedesktop.core.wallpapers import save_wallpapers_from_dconf
 from pathlib import Path
 from datetime import date
@@ -120,6 +120,11 @@ def save_flatpak_data():
 
     for app in blacklist:
         cmd.append(f"--exclude={app}")
+
+    # Steam installed games and client runtime are huge and re-downloadable;
+    # only account data, configs, saves and library metadata are archived.
+    for pattern in steam_excluded_paths(home):
+        cmd.append(f"--exclude={pattern}")
 
     cmd.extend(["-C", f"{home}/.var", "app"])
 

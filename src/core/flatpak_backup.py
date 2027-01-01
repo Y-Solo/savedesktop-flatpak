@@ -185,6 +185,52 @@ def _safe_name(text):
     return re.sub(r"[^A-Za-z0-9._-]+", "_", text).strip("._") or "app"
 
 
+# Steam stores installed games (hundreds of GB) and a re-downloadable client
+# runtime in ~/.var/app/com.valvesoftware.Steam.  Keep only the account data,
+# local configuration/saves and the tiny library metadata when backing up
+# Flatpak user data.
+STEAM_APP_ID = "com.valvesoftware.Steam"
+STEAM_KEEP_ROOT = {"config", "userdata", "steamapps", "local.vdf"}
+
+
+def steam_excluded_paths(home=None):
+    """Return tar exclude patterns for Steam games and client files.
+
+    Paths are relative to ``~/.var`` (the tar command runs with ``-C ~/.var app``).
+    Everything under the Steam root that is not kept (client binaries, shader
+    caches, Proton prefixes, workshop content, html cache, logs, ...) is
+    excluded dynamically so future Steam versions are covered too.
+    """
+    home = Path(home or Path.home())
+    app_rel = f"app/{STEAM_APP_ID}"
+    steam_rel = f"{app_rel}/.local/share/Steam"
+    steam_dir = home / ".var" / steam_rel
+    if not steam_dir.is_dir():
+        return []
+
+    patterns = [f"{app_rel}/.cache"]
+    for entry in sorted(steam_dir.iterdir()):
+        if entry.name in STEAM_KEEP_ROOT:
+            continue
+        patterns.append(f"{steam_rel}/{entry.name}")
+
+    # Inside steamapps, only keep appmanifest_*.acf and libraryfolders.vdf.
+    steamapps = steam_dir / "steamapps"
+    if steamapps.is_dir():
+        for entry in sorted(steamapps.iterdir()):
+            keep = entry.is_file() and (
+                entry.name == "libraryfolders.vdf"
+                or (entry.name.startswith("appmanifest_") and entry.name.endswith(".acf"))
+            )
+            if not keep:
+                patterns.append(f"{steam_rel}/steamapps/{entry.name}")
+
+    # The Steam web cache is large and recreated automatically.
+    if (steam_dir / "config" / "htmlcache").exists():
+        patterns.append(f"{steam_rel}/config/htmlcache")
+    return patterns
+
+
 def _trusted_key_path(installation, name, home):
     """Return the exported GPG key file Flatpak keeps for a remote."""
     if installation == "user":

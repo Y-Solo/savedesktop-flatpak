@@ -150,6 +150,55 @@ class FlatpakDataTarTest(_TempDirTest):
 
         self.assertTrue(os.path.getsize("Flatpak_Apps/flatpak-apps-data.tgz"))
 
+    def test_steam_games_are_excluded_but_account_data_is_kept(self):
+        steam = self.home / ".var" / "app" / "com.valvesoftware.Steam" / ".local" / "share" / "Steam"
+        kept = [
+            "config/loginusers.vdf",
+            "config/config.vdf",
+            "userdata/123456/config/localconfig.vdf",
+            "steamapps/appmanifest_480.acf",
+            "steamapps/libraryfolders.vdf",
+        ]
+        excluded = [
+            "steamapps/common/Game/game.pak",
+            "steamapps/shadercache/x/cache.bin",
+            "steamapps/compatdata/480/pfx/drive_c/x",
+            "steamapps/workshop/content/480/mod",
+            "steamapps/downloading/480/part",
+            "steamapps/temp/tmpfile",
+            "config/htmlcache/cache",
+            "steamui/app.js",
+            "steamrt64/lib.so",
+            "ubuntu12_64/steam",
+            "steamclient64.dll",
+            "bootstrap.tar.xz",
+        ]
+        for rel in kept + excluded:
+            path = steam / rel
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text("x")
+
+        steam_app = self.home / ".var" / "app" / "com.valvesoftware.Steam"
+        zomboid = steam_app / "Zomboid" / "Saves" / "save.bin"
+        zomboid.parent.mkdir(parents=True)
+        zomboid.write_text("save")
+        cache = steam_app / ".cache" / "junk"
+        cache.parent.mkdir(parents=True)
+        cache.write_text("junk")
+
+        DE_CONFIG.save_flatpak_data()
+
+        listing = subprocess.run(
+            ["tar", "-tzf", "Flatpak_Apps/flatpak-apps-data.tgz"],
+            capture_output=True, text=True, check=True,
+        ).stdout.splitlines()
+        for rel in kept:
+            self.assertIn(f"app/com.valvesoftware.Steam/.local/share/Steam/{rel}", listing)
+        self.assertIn("app/com.valvesoftware.Steam/Zomboid/Saves/save.bin", listing)
+        for rel in excluded:
+            self.assertNotIn(f"app/com.valvesoftware.Steam/.local/share/Steam/{rel}", listing)
+        self.assertNotIn("app/com.valvesoftware.Steam/.cache/junk", listing)
+
     def test_missing_flatpak_data_dir_is_skipped(self):
         shutil.rmtree(self.home / ".var")
 
