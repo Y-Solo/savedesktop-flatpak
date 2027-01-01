@@ -150,6 +150,24 @@ class FlatpakDataTarTest(_TempDirTest):
 
         self.assertTrue(os.path.getsize("Flatpak_Apps/flatpak-apps-data.tgz"))
 
+    def test_steam_games_are_kept_when_exclusion_toggle_is_disabled(self):
+        steam = self.home / ".var" / "app" / "com.valvesoftware.Steam" / ".local" / "share" / "Steam"
+        game = steam / "steamapps" / "common" / "Game" / "game.pak"
+        game.parent.mkdir(parents=True)
+        game.write_text("game")
+
+        with mock.patch.object(
+            DE_CONFIG, "settings",
+            {"disabled-flatpak-apps-data": [], "exclude-steam-games": False},
+        ):
+            DE_CONFIG.save_flatpak_data()
+
+        listing = subprocess.run(
+            ["tar", "-tzf", "Flatpak_Apps/flatpak-apps-data.tgz"],
+            capture_output=True, text=True, check=True,
+        ).stdout
+        self.assertIn("app/com.valvesoftware.Steam/.local/share/Steam/steamapps/common/Game/game.pak", listing)
+
     def test_steam_games_are_excluded_but_account_data_is_kept(self):
         steam = self.home / ".var" / "app" / "com.valvesoftware.Steam" / ".local" / "share" / "Steam"
         kept = [

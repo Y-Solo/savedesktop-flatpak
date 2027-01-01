@@ -543,3 +543,9 @@ msgstr "Lien github des traducteurs"
 #~ "Save Desktop vous permet de sauvegarder votre configuration actuelle "
 #~ "(thèmes, icônes, fonds d'écran, tous les paramètres de l'environnement de "
 #~ "bureau, les extensions, en un seul clic."
+
+msgid "Exclude Steam games from user data"
+msgstr "Exclure les jeux Steam des données utilisateur"
+
+msgid "Only account data, configurations and saves are kept for Steam; games and client runtime are skipped."
+msgstr "Seuls les données de compte, configurations et sauvegardes sont conservées pour Steam ; les jeux et le runtime client sont ignorés."

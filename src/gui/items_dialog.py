@@ -168,6 +168,19 @@ class itemsDialog(Adw.AlertDialog):
             if settings["save-flatpak-data"]:
                 self.data_row.set_active(True)
 
+            # Switch and row of option: skip Steam games in Flatpak user data
+            self.steam_row = Adw.SwitchRow.new()
+            self.steam_row.set_title(title=_("Exclude Steam games from user data"))
+            self.steam_row.set_subtitle(_("Only account data, configurations and saves are kept for Steam; games and client runtime are skipped."))
+            self.steam_row.set_use_markup(True)
+            self.steam_row.set_title_lines(3)
+            self.steam_row.set_subtitle_lines(4)
+            if settings["exclude-steam-games"]:
+                self.steam_row.set_active(True)
+            self.steam_row.set_sensitive(self.data_row.get_active())
+            self.data_row.connect('notify::active', self._set_steam_row_sensitivity)
+            self.flatpak_row.add_row(child=self.steam_row)
+
             # Switch and row of this option: 'Keep existing Flatpak apps and data'
             self.remove_row = Adw.SwitchRow.new()
             self.remove_row.set_title(_("Keep existing Flatpak apps and data"))
@@ -179,6 +192,7 @@ class itemsDialog(Adw.AlertDialog):
             if not self.list_row.get_active():
                 self.data_row.set_sensitive(False)
                 self.data_row.set_active(False)
+                self.steam_row.set_sensitive(False)
                 self.remove_row.set_sensitive(False)
                 self.remove_row.set_active(True)
                 settings["save-flatpak-data"] = False
@@ -212,11 +226,17 @@ class itemsDialog(Adw.AlertDialog):
         if not self.list_row.get_active():
             self.data_row.set_sensitive(False)
             self.data_row.set_active(False)
+            self.steam_row.set_sensitive(False)
             self.remove_row.set_sensitive(False)
             self.remove_row.set_active(True)
         else:
             self.data_row.set_sensitive(True)
+            self.steam_row.set_sensitive(self.data_row.get_active())
             self.remove_row.set_sensitive(True)
+
+    def _set_steam_row_sensitivity(self, data_row, GParamBoolean):
+        if hasattr(self, "steam_row"):
+            self.steam_row.set_sensitive(self.data_row.get_active())
 
     def _show_custom_dirs_dialog(self, w):
         self.CDDialog = CustomDirsDialog(self.parent, items_list=self.items_list)
@@ -262,6 +282,8 @@ class itemsDialog(Adw.AlertDialog):
                     settings["save-installed-flatpaks"] = self.list_row.get_active()
                     settings["save-flatpak-data"] = self.data_row.get_active()
                     settings["keep-flatpaks"] = self.remove_row.get_active()
+                    if hasattr(self, "steam_row"):
+                        settings["exclude-steam-games"] = self.steam_row.get_active()
                 if hasattr(self, "ext_row"):
                     settings["save-extensions"] = self.ext_row.get_active()
             except AttributeError:

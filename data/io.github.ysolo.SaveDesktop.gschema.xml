@@ -49,6 +49,10 @@
 		  <default>false</default>
 		  <summary>Save data of installed Flatpak apps</summary>
 		</key>
+		<key name="exclude-steam-games" type="b">
+		  <default>true</default>
+		  <summary>Skip Steam games and client runtime when saving Flatpak user data</summary>
+		</key>
 	  <key name="keep-flatpaks" type="b">
 	    <default>true</default>
 	    <summary>Keep existing Flatpak apps and data</summary>

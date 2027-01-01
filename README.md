@@ -109,6 +109,9 @@ compatible avec les anciennes archives), la sauvegarde écrit
   et les sauvegardes hors Steam comme `Zomboid/`. Steam retélécharge jeux et
   runtime à la première utilisation sur la machine cible ; les exclusions sont
   calculées dynamiquement pour couvrir les futures versions de Steam.
+  Une bascule dans l'interface (*Éléments à inclure* → *Applications Flatpak* →
+  **Exclure les jeux Steam des données utilisateur**) permet de désactiver
+  cette exclusion (clé GSettings `exclude-steam-games`, active par défaut).
 
 Le plan est lu par `flatpaks_installer.py` lancé au premier login après
 l'import ; les anciennes archives sans `flatpaks.json` retombent sur les

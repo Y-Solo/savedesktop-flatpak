@@ -123,8 +123,14 @@ def save_flatpak_data():
 
     # Steam installed games and client runtime are huge and re-downloadable;
     # only account data, configs, saves and library metadata are archived.
-    for pattern in steam_excluded_paths(home):
-        cmd.append(f"--exclude={pattern}")
+    # This can be disabled from the UI (Items to include → Flatpak apps).
+    try:
+        exclude_steam = settings["exclude-steam-games"]
+    except (KeyError, TypeError):
+        exclude_steam = True
+    if exclude_steam:
+        for pattern in steam_excluded_paths(home):
+            cmd.append(f"--exclude={pattern}")
 
     cmd.extend(["-C", f"{home}/.var", "app"])
 
