@@ -95,6 +95,11 @@ class FlatpakSaveTest(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp(prefix="sd-flatpak-test-"))
         self.calls = []
+        self.home = self.tmp / "home"
+        repo = self.home / ".local/share/flatpak/repo"
+        repo.mkdir(parents=True)
+        (repo / "local-origin.trustedkeys.gpg").write_bytes(b"fake-gpg-key")
+        (repo / "flathub.trustedkeys.gpg").write_bytes(b"flathub-key")
 
     def tearDown(self):
         shutil.rmtree(self.tmp, ignore_errors=True)
@@ -127,7 +132,8 @@ class FlatpakSaveTest(unittest.TestCase):
 
     def test_save_flatpaks_keeps_origins_refs_and_bundles_local_apps(self):
         out = self.tmp / "Flatpak_Apps"
-        data = flatpak_backup.save_flatpaks(out, disabled=["org.example.System"], runner=self._runner)
+        data = flatpak_backup.save_flatpaks(
+            out, disabled=["org.example.System"], runner=self._runner, home=self.home)
 
         ids = [app["id"] for app in data["apps"]]
         self.assertEqual(ids, ["org.example.Flathub", "org.example.Local"])
@@ -146,6 +152,13 @@ class FlatpakSaveTest(unittest.TestCase):
         self.assertEqual(user_remotes["local-origin"]["url"], "")
         self.assertTrue(user_remotes["local-origin"]["options"]["no-gpg-verify"])
         self.assertIn("flathub", {r["name"] for r in data["remotes"]["system"]})
+
+        # Trusted GPG keys are copied into the archive so a fresh machine can
+        # add the remotes without failing signature verification.
+        self.assertEqual(user_remotes["flathub"]["key"], "keys/user_flathub.gpg")
+        self.assertEqual((out / user_remotes["flathub"]["key"]).read_bytes(), b"flathub-key")
+        self.assertEqual(user_remotes["local-origin"]["key"], "keys/user_local-origin.gpg")
+        self.assertEqual((out / user_remotes["local-origin"]["key"]).read_bytes(), b"fake-gpg-key")
 
         # Legacy scripts remain available for upstream Save Desktop.
         self.assertIn("flatpak install --user org.example.Flathub -y",

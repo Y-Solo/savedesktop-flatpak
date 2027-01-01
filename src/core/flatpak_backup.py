@@ -185,6 +185,41 @@ def _safe_name(text):
     return re.sub(r"[^A-Za-z0-9._-]+", "_", text).strip("._") or "app"
 
 
+def _trusted_key_path(installation, name, home):
+    """Return the exported GPG key file Flatpak keeps for a remote."""
+    if installation == "user":
+        repo_dir = home / ".local/share/flatpak/repo"
+    else:
+        repo_dir = Path("/var/lib/flatpak/repo")
+    candidate = repo_dir / f"{_safe_name(name)}.trustedkeys.gpg"
+    return candidate if candidate.is_file() else None
+
+
+def save_remote_keys(remotes, output_dir, home=None):
+    """Copy the GPG keys of the saved remotes into the archive.
+
+    A fresh machine does not know these keys yet.  Without them, adding a
+    custom remote with ``flatpak remote-add <name> <repo-url>`` fails its
+    signature check and none of its applications can be installed.
+    """
+    home = Path(home or Path.home())
+    keys_dir = Path(output_dir) / "keys"
+    for installation in ("user", "system"):
+        for remote in remotes.get(installation, []):
+            remote["key"] = None
+            key_path = _trusted_key_path(installation, remote.get("name", ""), home)
+            if key_path is None:
+                continue
+            keys_dir.mkdir(parents=True, exist_ok=True)
+            filename = f"{_safe_name(installation)}_{_safe_name(remote['name'])}.gpg"
+            try:
+                shutil.copyfile(key_path, keys_dir / filename)
+                remote["key"] = f"keys/{filename}"
+            except OSError as exc:
+                print(f"[WARN] Could not save GPG key for remote {remote.get('name')}: {exc}")
+    return remotes
+
+
 def build_bundle(app, output_dir, runner=_default_runner, home=None):
     """Export an application installed from a local bundle as a .flatpak file."""
     home = Path(home or Path.home())
@@ -223,19 +258,19 @@ def build_bundle(app, output_dir, runner=_default_runner, home=None):
     return str(relative)
 
 
-def save_flatpaks(output_dir="Flatpak_Apps", disabled=(), runner=_default_runner):
+def save_flatpaks(output_dir="Flatpak_Apps", disabled=(), runner=_default_runner, home=None):
     """Write flatpaks.json, legacy install scripts and local bundles."""
     output_dir = Path(output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
     disabled = set(disabled or ())
 
-    apps = [app for app in read_apps(runner) if app["id"] not in disabled]
-    remotes = read_remotes(runner)
+    apps = [app for app in read_apps(runner, home=home) if app["id"] not in disabled]
+    remotes = save_remote_keys(read_remotes(runner), output_dir, home=home)
 
     for app in apps:
         app["bundle"] = None
         if not _remote_has_url(remotes, app["installation"], app["origin"]):
-            app["bundle"] = build_bundle(app, output_dir, runner=runner)
+            app["bundle"] = build_bundle(app, output_dir, runner=runner, home=home)
 
     data = {
         "schema": 1,

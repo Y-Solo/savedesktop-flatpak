@@ -79,7 +79,20 @@ def load_plan(disabled_flatpaks):
             "ref": app.get("ref"),
             "bundle": bundle,
         }
-    return desired, data.get("remotes", {"user": [], "system": []})
+
+    # Resolve archived GPG keys (new archives) relative to Flatpak_Apps/.
+    remotes = data.get("remotes", {"user": [], "system": []}) or {}
+    resolved_remotes = {}
+    for installation in ("user", "system"):
+        resolved = []
+        for remote in remotes.get(installation, []) or []:
+            item = dict(remote)
+            key_rel = item.get("key")
+            key_path = (base_dir / key_rel).resolve() if key_rel else None
+            item["_key_file"] = str(key_path) if key_path and key_path.is_file() else None
+            resolved.append(item)
+        resolved_remotes[installation] = resolved
+    return desired, resolved_remotes
 
 
 def ensure_flathub_user_remote():
@@ -102,36 +115,67 @@ def existing_remote_names():
     return names
 
 
+def _remote_add(args):
+    return subprocess.run(
+        ["flatpak", "remote-add", "--user", "--if-not-exists", *args],
+        capture_output=True, text=True,
+    )
+
+
 def ensure_remotes(remotes, existing=None):
-    """Add saved user remotes that are not configured on this machine yet."""
+    """Add saved user remotes that are not configured on this machine yet.
+
+    Custom remotes are signed: adding them by their raw repository URL without
+    their GPG key makes Flatpak reject the summary and no app from that remote
+    can be installed.  We therefore import the archived key when available
+    (new archives), otherwise add the remote from its ``<name>.flatpakrepo``
+    file which carries the public key (works for older archives too).
+    """
     existing = set(existing or ())
     user_remotes = remotes.get("user", []) if isinstance(remotes, dict) else []
     for remote in user_remotes:
         name = remote.get("name")
-        url = remote.get("url") or ""
+        url = (remote.get("url") or "").strip()
         if not name or not url or name == "flathub" or name in existing:
             continue
         options = remote.get("options", {}) or {}
-        cmd = ["flatpak", "remote-add", "--user", "--if-not-exists"]
+        cmd_options = []
         if options.get("no-gpg-verify"):
-            cmd.append("--no-gpg-verify")
+            cmd_options.append("--no-gpg-verify")
         if options.get("no-enumerate"):
-            cmd.append("--no-enumerate")
+            cmd_options.append("--no-enumerate")
         if options.get("disabled"):
-            cmd.append("--disable")
+            cmd_options.append("--disable")
         try:
             prio = int(remote.get("prio", 1))
         except (TypeError, ValueError):
             prio = 1
         if prio != 1:
-            cmd.append(f"--prio={prio}")
-        cmd.extend([name, url])
+            cmd_options.append(f"--prio={prio}")
+
         print(f"[REMOTE] Adding {name} ({url})", flush=True)
-        proc = subprocess.run(cmd, capture_output=True, text=True)
-        if proc.returncode == 0:
-            existing.add(name)
-        else:
-            print(f"[WARN] Could not add remote {name}: {(proc.stderr or '').strip()}", flush=True)
+        attempts = []
+        key_file = remote.get("_key_file")
+        if key_file:
+            attempts.append((f"{name} (clé GPG archivée)", [*cmd_options, f"--gpg-import={key_file}", name, url]))
+        if not options.get("no-gpg-verify"):
+            # Y-Solo repos publish <name>.flatpakrepo next to the OSTree repo.
+            flatpakrepo_url = f"{url.rstrip('/')}/{name}.flatpakrepo"
+            attempts.append((f"{name} (depuis {flatpakrepo_url})", [name, flatpakrepo_url]))
+        attempts.append((name, [*cmd_options, name, url]))
+
+        last_error = ""
+        added = False
+        for label, args in attempts:
+            proc = _remote_add(args)
+            if proc.returncode == 0:
+                existing.add(name)
+                added = True
+                break
+            last_error = (proc.stderr or proc.stdout or "").strip()
+        if added:
+            continue
+        print(f"[WARN] Could not add remote {name}: {last_error}", flush=True)
     return existing
 
 

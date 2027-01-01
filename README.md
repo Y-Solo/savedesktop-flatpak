@@ -85,8 +85,10 @@ compatible avec les anciennes archives), la sauvegarde écrit
 
 - **Dépôts personnalisés** : les remotes utilisateur/système sont enregistrés
   avec URL, priorité et options (`no-gpg-verify`, `no-enumerate`, `disabled`,
-  `filtered`) ; l'import ré-ajoute les remotes utilisateur manquants avant
-  d'installer les applications.
+  `filtered`), ainsi que leurs clés GPG (`~/.local/share/flatpak/repo/*.trustedkeys.gpg`
+  copiées dans `Flatpak_Apps/keys/`). L'import ré-ajoute les remotes utilisateur
+  manquants avec leur clé avant d'installer les applications ; pour les anciennes
+  archives sans clé, il utilise le fichier `<remote>.flatpakrepo` du dépôt.
 - **Référence exacte** : chaque application est installée depuis son dépôt
   d'origine avec son `ref` complet (`app/<id>/<arch>/<branche>`), ce qui couvre
   aussi `org.electronjs.Electron2.BaseApp` et les branches non stables. Un
