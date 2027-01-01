@@ -1,3 +1,26 @@
+> **Fork personnel Y-Solo** de [vikdevelop/SaveDesktop](https://github.com/vikdevelop/SaveDesktop) (GPL-3.0-or-later).
+> Il suit automatiquement `upstream/main` et publie un Flatpak signé sur
+> `https://y-solo.github.io/SaveDesktop/` sous l'identifiant `io.github.ysolo.SaveDesktop`.
+>
+> ```bash
+> flatpak remote-add --user --if-not-exists savedesktop https://y-solo.github.io/SaveDesktop/savedesktop.flatpakrepo
+> flatpak install --user savedesktop io.github.ysolo.SaveDesktop
+> ```
+>
+> Différences avec Save Desktop :
+> - **Flatpaks** : sauvegarde l'identifiant exact (`ref`), le dépôt d'origine et le type
+>   d'installation de chaque application ; sauvegarde les dépôts Flatpak personnalisés et les
+>   ré-ajoute à l'import ; exporte en `.flatpak` les applications installées depuis un bundle
+>   local (ex. Gerberino) et les réinstalle depuis ce bundle. Compatible avec les anciennes
+>   archives (listes `installed_*.sh`).
+> - **Fonds d'écran** : copie dans l'archive les images référencées par dconf même lorsqu'elles
+>   sont hors de `~/.local/share/backgrounds` (ex. `~/.config/background`, `~/Images`) et
+>   réécrit `picture-uri` / `picture-uri-dark` vers le chemin restauré.
+> - **Identifiant d'application** `io.github.ysolo.SaveDesktop` pour cohabiter avec la version
+>   Flathub ; accès étendu à `home` et à `flatpak-spawn` de l'hôte.
+> - Workflow `Build and publish Save Desktop (Y-Solo fork)` : synchronisation upstream,
+>   construction Flatpak signée, publication du dépôt sur GitHub Pages et artefact `.flatpak`.
+
 <div align="center">
   <img src="/data/icons/hicolor/scalable/apps/io.github.vikdevelop.SaveDesktop.svg" width="128"/>
   <h1>Save Desktop</h1>

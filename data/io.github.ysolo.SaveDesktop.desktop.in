@@ -4,5 +4,5 @@ Categories=Utility;
 Comment=Save your desktop configuration
 Exec=savedesktop %f
 Type=Application
-Icon=io.github.vikdevelop.SaveDesktop
+Icon=io.github.ysolo.SaveDesktop
 MimeType=application/x-save-desktop-archive;

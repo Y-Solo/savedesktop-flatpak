@@ -220,7 +220,7 @@ class MoreOptionsDialog(Adw.AlertDialog):
     def __create_pb_desktop(self):
         os.makedirs(f'{home}/.config/autostart', exist_ok=True)
         if not os.path.exists(f"{DATA}/savedesktop-synchronization.sh"):
-            with open(f'{home}/.config/autostart/io.github.vikdevelop.SaveDesktop.Backup.desktop', 'w') as cb:
+            with open(f'{home}/.config/autostart/io.github.ysolo.SaveDesktop.Backup.desktop', 'w') as cb:
                 cb.write(f'[Desktop Entry]\nName=SaveDesktop (Periodic backups)\nType=Application\nExec={periodic_saving_cmd}')
 
     # write the periodic saving info (folder or filename) to these files if they exist

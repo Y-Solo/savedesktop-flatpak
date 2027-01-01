@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <schemalist>
-	<schema id="io.github.vikdevelop.SaveDesktop" path="/io/github/vikdevelop/SaveDesktop/">
+	<schema id="io.github.ysolo.SaveDesktop" path="/io/github/ysolo/SaveDesktop/">
 		<key name="window-size" type="(ii)">
 			<default>(560, 500)</default>
 			<summary>Window size</summary>

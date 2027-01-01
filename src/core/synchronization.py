@@ -202,4 +202,4 @@ class Syncing:
             os.remove(f"{CACHE}/sync")
 
         # Send a notification about finished synchronization
-        subprocess.run(["notify-send", f"Save Desktop Synchronization ({self.file})", f"{_('The configuration has been applied!')} {_('Changes will only take effect after the next login')}.", "-i", "io.github.vikdevelop.SaveDesktop-symbolic"])
+        subprocess.run(["notify-send", f"Save Desktop Synchronization ({self.file})", f"{_('The configuration has been applied!')} {_('Changes will only take effect after the next login')}.", "-i", "io.github.ysolo.SaveDesktop-symbolic"])

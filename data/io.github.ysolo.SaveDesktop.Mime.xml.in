@@ -3,6 +3,6 @@
     <mime-type type="application/x-save-desktop-archive">
         <comment>Save Desktop Archive</comment>
         <glob pattern="*.sdar"/>
-        <generic-icon name="io.github.vikdevelop.SaveDesktop"/>
+        <generic-icon name="io.github.ysolo.SaveDesktop"/>
     </mime-type>
 </mime-info>

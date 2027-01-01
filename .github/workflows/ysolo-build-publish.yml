@@ -1,0 +1,139 @@
+name: Build and publish Save Desktop (Y-Solo fork)
+
+on:
+  push:
+    branches: [ main ]
+  schedule:
+    - cron: "17 4 * * *"
+  workflow_dispatch:
+    inputs:
+      sync_upstream:
+        description: "Synchroniser d'abord avec vikdevelop/SaveDesktop (main)"
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+  issues: write
+
+concurrency:
+  group: ysolo-savedesktop-publish
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Sync with upstream Save Desktop
+        if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.sync_upstream)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git remote add upstream https://github.com/vikdevelop/SaveDesktop.git 2>/dev/null || true
+          git fetch upstream main
+          if git merge-base --is-ancestor upstream/main HEAD; then
+            echo "Déjà à jour avec upstream/main."
+            exit 0
+          fi
+          if git merge --no-edit upstream/main; then
+            git push origin HEAD:main
+          else
+            git merge --abort || true
+            gh issue create --repo "$GITHUB_REPOSITORY" \
+              --title "Conflit de synchronisation avec upstream ($(date +%Y-%m-%d))" \
+              --body "La synchronisation automatique avec https://github.com/vikdevelop/SaveDesktop (branche main) a échoué à cause d'un conflit. Résoudre le conflit manuellement sur la branche main, puis relancer le workflow." || true
+            exit 1
+          fi
+
+      - name: Install Flatpak and GNOME 51 SDK
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            flatpak flatpak-builder ostree gnupg ca-certificates curl \
+            appstream librsvg2-common python3
+          flatpak --user remote-add --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
+          flatpak install --user --noninteractive -y flathub \
+            org.gnome.Platform/x86_64/51 org.gnome.Sdk/x86_64/51
+
+      - name: Import GPG signing key
+        env:
+          GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "$GPG_PRIVATE_KEY" ]; then
+            echo "GPG_PRIVATE_KEY secret is missing" >&2
+            exit 1
+          fi
+          echo "$GPG_PRIVATE_KEY" | gpg --batch --import
+          gpg --list-secret-keys --keyid-format LONG
+
+      - name: Build signed Flatpak repository
+        env:
+          GPG_KEY_ID: ${{ secrets.GPG_KEY_ID }}
+        run: |
+          set -euo pipefail
+          if [ -z "$GPG_KEY_ID" ]; then
+            echo "GPG_KEY_ID secret is missing" >&2
+            exit 1
+          fi
+          rm -rf repo build-dir
+          flatpak-builder --user --force-clean --disable-rofiles-fuse \
+            --repo=repo --gpg-sign="$GPG_KEY_ID" \
+            build-dir io.github.ysolo.SaveDesktop.json
+          flatpak build-update-repo --gpg-sign="$GPG_KEY_ID" \
+            --title="Save Desktop (Y-Solo)" \
+            --comment="Personal fork of Save Desktop for Y-Solo's setup" \
+            --description="Personal fork of Save Desktop: Flatpak remotes and local bundles, wallpapers referenced from dconf, automatic sync with vikdevelop/SaveDesktop." \
+            --homepage="https://github.com/${GITHUB_REPOSITORY}" \
+            --icon="https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/main/data/icons/hicolor/scalable/apps/io.github.ysolo.SaveDesktop.svg" \
+            repo
+          flatpak build-bundle repo SaveDesktop-Y-Solo-x86_64.flatpak io.github.ysolo.SaveDesktop
+
+      - name: Prepare GitHub Pages content
+        env:
+          GPG_KEY_ID: ${{ secrets.GPG_KEY_ID }}
+        run: |
+          set -euo pipefail
+          gpg --export "$GPG_KEY_ID" > repo/savedesktop.gpg
+          GPG_B64="$(base64 -w0 repo/savedesktop.gpg)"
+          PAGES_URL="https://${GITHUB_REPOSITORY_OWNER}.github.io/${GITHUB_REPOSITORY#*/}/"
+          cat > repo/savedesktop.flatpakrepo <<EOF2
+          [Flatpak Repo]
+          Title=Save Desktop (Y-Solo)
+          Url=${PAGES_URL}
+          Homepage=https://github.com/${GITHUB_REPOSITORY}
+          Comment=Personal fork of Save Desktop for Y-Solo's setup
+          Description=Flatpak remotes and local bundles, wallpapers referenced from dconf, automatic sync with vikdevelop/SaveDesktop.
+          Icon=https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/main/data/icons/hicolor/scalable/apps/io.github.ysolo.SaveDesktop.svg
+          GPGKey=${GPG_B64}
+          EOF2
+          ls -la repo
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: repo
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
+
+      - name: Upload Flatpak bundle artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: SaveDesktop-Y-Solo-flatpak
+          path: SaveDesktop-Y-Solo-x86_64.flatpak

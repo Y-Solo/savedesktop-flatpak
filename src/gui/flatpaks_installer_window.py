@@ -18,7 +18,7 @@ class FlatpaksWindow(Adw.ApplicationWindow):
         self.set_content(self.toolbarview)
         self.connect("close-request", self.on_manual_close)
 
-        self.headerbar.pack_start(Gtk.Image.new_from_icon_name("io.github.vikdevelop.SaveDesktop-symbolic"))
+        self.headerbar.pack_start(Gtk.Image.new_from_icon_name("io.github.ysolo.SaveDesktop-symbolic"))
 
         self.set_size_request(360, 600)
 
@@ -270,7 +270,7 @@ class FlatpaksWindow(Adw.ApplicationWindow):
 class FlatpaksInstallerApp(Adw.Application):
     def __init__(self, **kwargs):
         super().__init__(**kwargs, flags=Gio.ApplicationFlags.FLAGS_NONE,
-                         application_id="io.github.vikdevelop.SaveDesktop")
+                         application_id="io.github.ysolo.SaveDesktop")
         self.connect('activate', self.on_activate)
 
     # Show the app window

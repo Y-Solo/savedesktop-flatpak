@@ -286,7 +286,7 @@ class SetDialog(Adw.AlertDialog):
             self.lmButton.connect("clicked", self._open_sync_link)
             self.file_row.add_suffix(self.lmButton)
             self.set_response_enabled('ok', False)
-            [os.remove(path) for path in [f"{home}/.config/autostart/io.github.vikdevelop.SaveDesktop.sync.desktop", f"{DATA}/savedesktop-synchronization.sh"] if os.path.exists(path)] # remove these files if the periodic saving folder is not a cloud drive folder
+            [os.remove(path) for path in [f"{home}/.config/autostart/io.github.ysolo.SaveDesktop.sync.desktop", f"{DATA}/savedesktop-synchronization.sh"] if os.path.exists(path)] # remove these files if the periodic saving folder is not a cloud drive folder
         self.set_body("") # set the body as empty after loading the periodic saving information
 
     # make the periodic saving file if it does not exist
@@ -443,7 +443,7 @@ class CloudDialog(Adw.AlertDialog):
         self.set_response_enabled('ok', True)
         settings["file-for-syncing"] = self.cfileRow.get_subtitle()
         if not settings["periodic-saving-folder"]:
-            [os.remove(path) for path in [f"{home}/.config/autostart/io.github.vikdevelop.SaveDesktop.sync.desktop", f"{DATA}/savedesktop-synchronization.sh"] if os.path.exists(path)]
+            [os.remove(path) for path in [f"{home}/.config/autostart/io.github.ysolo.SaveDesktop.sync.desktop", f"{DATA}/savedesktop-synchronization.sh"] if os.path.exists(path)]
 
     # enable or disable the response of this dialog in depending on the selected periodic synchronization interval
     def _on_psync_changed(self, psyncRow, GParamObject):

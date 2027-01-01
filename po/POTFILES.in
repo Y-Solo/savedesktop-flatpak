@@ -1,9 +1,9 @@
 # List of source files containing translatable strings.
 # Please keep this file sorted alphabetically.
-data/io.github.vikdevelop.SaveDesktop.desktop.in
-data/io.github.vikdevelop.SaveDesktop.metainfo.xml.in
-data/io.github.vikdevelop.SaveDesktop.Mime.xml.in
-data/io.github.vikdevelop.SaveDesktop.gschema.xml
+data/io.github.ysolo.SaveDesktop.desktop.in
+data/io.github.ysolo.SaveDesktop.metainfo.xml.in
+data/io.github.ysolo.SaveDesktop.Mime.xml.in
+data/io.github.ysolo.SaveDesktop.gschema.xml
 src/core/synchronization.py
 src/gui/more_options_dialog.py
 src/gui/items_dialog.py

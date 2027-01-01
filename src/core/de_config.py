@@ -1,6 +1,8 @@
 import os, shutil, subprocess, json, glob, re
 from gi.repository import GLib
 from savedesktop.globals import *
+from savedesktop.core.flatpak_backup import save_flatpaks
+from savedesktop.core.wallpapers import save_wallpapers_from_dconf
 from pathlib import Path
 from datetime import date
 
@@ -129,18 +131,11 @@ def save_flatpak_data():
 
     print("[OK] Saving Flatpak app data")
 
-def export_flatpaks(path, output_file, install_type):
-    if os.path.exists(path):
-        apps = [d for d in os.listdir(path) if os.path.isdir(os.path.join(path, d))]
-        with open(output_file, 'w') as f:
-            for app in apps:
-                if not app in settings["disabled-flatpak-apps-data"]:
-                    f.write(f"flatpak install --{install_type} {app} -y\n")
-
 def create_flatpak_list():
     os.makedirs("Flatpak_Apps", exist_ok=True)
-    export_flatpaks('/var/lib/flatpak/app/', 'Flatpak_Apps/installed_flatpaks.sh', 'system')
-    export_flatpaks(f'{home}/.local/share/flatpak/app', 'Flatpak_Apps/installed_user_flatpaks.sh', 'user')
+    # Save complete app metadata (exact ref, origin remote, installation),
+    # the configured remotes and bundles for apps installed from a local file.
+    save_flatpaks("Flatpak_Apps", settings["disabled-flatpak-apps-data"])
     print("[OK] Saving Flatpak app list")
 
 def create_flatpak_autostart():
@@ -155,12 +150,12 @@ def create_flatpak_autostart():
     # Create an autostart file for post-login Flatpak installation
     os.makedirs(f"{home}/.config/autostart", exist_ok=True)
     if not os.path.exists(f"{DATA}/savedesktop-synchronization.sh"):
-        with open(f"{home}/.config/autostart/io.github.vikdevelop.SaveDesktop.Flatpak.desktop", "w") as f:
+        with open(f"{home}/.config/autostart/io.github.ysolo.SaveDesktop.Flatpak.desktop", "w") as f:
             f.write(
                 "[Desktop Entry]\n"
                 "Name=SaveDesktop (Flatpak Apps installer)\n"
                 "Type=Application\n"
-                f"Exec=sh -c \"flatpak run io.github.vikdevelop.SaveDesktop --show-flatpaks-installer & python3 -u {CACHE}/workspace/flatpaks_installer.py > {CACHE}/workspace/log.pipe 2>&1\""
+                f"Exec=sh -c \"flatpak run io.github.ysolo.SaveDesktop --show-flatpaks-installer & python3 -u {CACHE}/workspace/flatpaks_installer.py > {CACHE}/workspace/log.pipe 2>&1\""
             )
 
     print("[OK] Created Flatpak autostart")
@@ -375,6 +370,15 @@ class Save:
             with open("./General/dconf-settings.ini", "w") as f:
                 subprocess.run(["dconf", "dump", "/"], stdout=f, check=True)
             print("[OK] Saved system settings")
+            # A wallpaper referenced by dconf can live outside
+            # ~/.local/share/backgrounds (e.g. ~/.config/background): copy it
+            # into the archive and rewrite its URI for the target machine.
+            if settings["save-backgrounds"]:
+                save_wallpapers_from_dconf(
+                    "General/dconf-settings.ini",
+                    "General/backgrounds",
+                    home,
+                )
 
     def save_kde_config_data_dirs(self):
         # Target dirs

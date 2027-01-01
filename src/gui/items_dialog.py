@@ -124,7 +124,7 @@ class itemsDialog(Adw.AlertDialog):
 
         self.custom_row.connect('notify::active', self._set_show_custom_button)
 
-        if flatpak and self.should_show("/installed_flatpaks.sh"):
+        if flatpak and self.should_show("/installed_flatpaks.sh", "/flatpaks.json"):
             self.flatpak_row = Adw.ExpanderRow.new()
             self.flatpak_row.set_title(title=_("Flatpak apps"))
             self.flatpak_row.set_subtitle(f"<a href='https://vikdevelop.github.io/SaveDesktop/wiki/flatpak_apps/{language}'>{_('Learn more')}</a>")

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-import os, sys, re, zipfile, random, string, gi, subprocess, locale, shutil, tarfile
+import os, sys, re, zipfile, random, string, gi, subprocess, locale, shutil, tarfile, json
 gi.require_version('Gtk', '4.0')
 gi.require_version('Adw', '1')
 from gi.repository import Gtk, Adw, Gio, GLib, Gdk
@@ -615,19 +615,34 @@ class MainWindow(Adw.ApplicationWindow):
                     password = f.read().strip()
 
             # Send the password on stdin to keep it out of the process list
-            for name in ("installed_flatpaks.sh", "installed_user_flatpaks.sh"):
+            for name in ("installed_flatpaks.sh", "installed_user_flatpaks.sh", "flatpaks.json"):
                 subprocess.run(["7z", "x", "-y", self.archive_name, f"Flatpak_Apps/{name}", f"-o{CACHE}/workspace"], input=f"{password}\n", text=True)
 
-            # Load and extract user Flatpaks
-            with open(f"{CACHE}/workspace/Flatpak_Apps/installed_user_flatpaks.sh") as fl_user:
-                user_app_ids = re.findall(r'--user\s+([^\s]+)', fl_user.read())
+            workspace_apps = f"{CACHE}/workspace/Flatpak_Apps"
+            app_ids = []
 
-            # Load and extract system Flatpaks
-            with open(f"{CACHE}/workspace/Flatpak_Apps/installed_flatpaks.sh") as fl_system:
-                system_app_ids = re.findall(r'--system\s+([^\s]+)', fl_system.read())
+            # New plan format (Y-Solo fork): complete app metadata
+            json_path = f"{workspace_apps}/flatpaks.json"
+            if os.path.exists(json_path):
+                try:
+                    with open(json_path, encoding="utf-8") as fl_json:
+                        data = json.load(fl_json)
+                    app_ids.extend(
+                        app["id"] for app in data.get("apps", [])
+                        if isinstance(app, dict) and app.get("id")
+                    )
+                except (OSError, ValueError):
+                    pass
+
+            # Legacy lists (upstream Save Desktop archives)
+            for name, installation in (("installed_user_flatpaks.sh", "--user"), ("installed_flatpaks.sh", "--system")):
+                script_path = f"{workspace_apps}/{name}"
+                if os.path.exists(script_path):
+                    with open(script_path) as fl_script:
+                        app_ids.extend(re.findall(rf'{installation}\s+([^\s]+)', fl_script.read()))
 
             # Merge lists into a set (removes duplicates) and convert back to a list
-            self.flatpak_apps = list(set(user_app_ids + system_app_ids))
+            self.flatpak_apps = list(set(app_ids))
         except FileNotFoundError:
             self.flatpak_apps = None
 

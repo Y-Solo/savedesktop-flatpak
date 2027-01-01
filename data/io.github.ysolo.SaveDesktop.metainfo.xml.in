@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <component type="desktop">
     
-    <id>io.github.vikdevelop.SaveDesktop</id>
-    <launchable type="desktop-id">io.github.vikdevelop.SaveDesktop.desktop</launchable>
+    <id>io.github.ysolo.SaveDesktop</id>
+    <launchable type="desktop-id">io.github.ysolo.SaveDesktop.desktop</launchable>
     <name>Save Desktop</name>
     <metadata_license>CC0-1.0</metadata_license>
     <project_license>GPL-3.0-or-later</project_license>

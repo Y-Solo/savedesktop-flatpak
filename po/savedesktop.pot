@@ -338,7 +338,7 @@ msgid "Cancel"
 msgstr ""
 
 #: src/gui/window.py
-#: data/io.github.vikdevelop.SaveDesktop.Mime.xml.in:4
+#: data/io.github.ysolo.SaveDesktop.Mime.xml.in:4
 msgid "Save Desktop Archive"
 msgstr ""
 
@@ -530,13 +530,13 @@ msgid ""
 "<big><b>You have an unsupported environment installed.</b></big> \nPlease use one of these environments: {}."
 msgstr ""
 
-#: data/io.github.vikdevelop.SaveDesktop.metainfo.xml.in:39
-#: data/io.github.vikdevelop.SaveDesktop.desktop.in:4
+#: data/io.github.ysolo.SaveDesktop.metainfo.xml.in:39
+#: data/io.github.ysolo.SaveDesktop.desktop.in:4
 #: src/main.py
 msgid "Save your desktop configuration"
 msgstr ""
 
-#: data/io.github.vikdevelop.SaveDesktop.metainfo.xml.in:42
+#: data/io.github.ysolo.SaveDesktop.metainfo.xml.in:42
 msgid ""
 "Save Desktop helps you back up, restore, and synchronize your entire desktop environment with ease. "
 "It saves and imports your themes, icons, fonts, wallpapers, extensions, desktop folder, Flatpak apps and their data, "

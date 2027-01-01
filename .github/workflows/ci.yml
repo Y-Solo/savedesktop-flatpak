@@ -15,7 +15,7 @@ jobs:
 
       - name: Validate AppStream metainfo
         run: |
-          appstreamcli validate --no-net data/io.github.vikdevelop.SaveDesktop.metainfo.xml.in
+          appstreamcli validate --no-net data/io.github.ysolo.SaveDesktop.metainfo.xml.in
 
       - name: Install dependencies
         run: |
@@ -30,11 +30,11 @@ jobs:
 
       - name: Build Flatpak
         run: |
-          flatpak-builder --force-clean --sandbox --repo=sdrepo build io.github.vikdevelop.SaveDesktop.json
-          flatpak build-bundle sdrepo io.github.vikdevelop.SaveDesktop.flatpak io.github.vikdevelop.SaveDesktop
+          flatpak-builder --force-clean --sandbox --repo=sdrepo build io.github.ysolo.SaveDesktop.json
+          flatpak build-bundle sdrepo io.github.ysolo.SaveDesktop.flatpak io.github.ysolo.SaveDesktop
 
       - name: Upload Flatpak artifact
         uses: actions/upload-artifact@v4
         with:
           name: SaveDesktop-flatpak
-          path: io.github.vikdevelop.SaveDesktop.flatpak
+          path: io.github.ysolo.SaveDesktop.flatpak

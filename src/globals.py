@@ -10,7 +10,7 @@ def get_app_environment():
     if os.path.exists("/.flatpak-info"):
         return {
             'type': 'flatpak',
-            'run_cmd': 'flatpak run io.github.vikdevelop.SaveDesktop',
+            'run_cmd': 'flatpak run io.github.ysolo.SaveDesktop',
             'cache': f'{GLib.get_user_cache_dir()}/tmp',
             'data': f'{GLib.get_user_data_dir()}'
         }
@@ -19,8 +19,8 @@ def get_app_environment():
         return {
             'type': 'native',
             'run_cmd': 'savedesktop',
-            'cache': os.path.join(f'{GLib.get_user_cache_dir()}', 'io.github.vikdevelop.SaveDesktop'),
-            'data': os.path.join(f'{GLib.get_user_data_dir()}', 'io.github.vikdevelop.SaveDesktop')
+            'cache': os.path.join(f'{GLib.get_user_cache_dir()}', 'io.github.ysolo.SaveDesktop'),
+            'data': os.path.join(f'{GLib.get_user_data_dir()}', 'io.github.ysolo.SaveDesktop')
         }
 
 env = get_app_environment()
@@ -30,8 +30,8 @@ home = Path.home()
 # System paths
 download_dir = GLib.get_user_special_dir(GLib.UserDirectory.DIRECTORY_DOWNLOAD)
 settings = Gio.Settings.new_with_path(
-    "io.github.vikdevelop.SaveDesktop", 
-    "/io/github/vikdevelop/SaveDesktop/"
+    "io.github.ysolo.SaveDesktop", 
+    "/io/github/ysolo/SaveDesktop/"
 )
 
 # Cache and data directories

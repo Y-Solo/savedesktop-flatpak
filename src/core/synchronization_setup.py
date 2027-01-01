@@ -116,9 +116,9 @@ def set_up_auto_mount(mount_type):
             f.write(synchronization_content)
 
         os.makedirs(f'{home}/.config/autostart', exist_ok=True)
-        open(f"{home}/.config/autostart/io.github.vikdevelop.SaveDesktop.sync.desktop", "w").write(f"[Desktop Entry]\nName=SaveDesktop (Synchronization)\nType=Application\nExec=sh {DATA}/savedesktop-synchronization.sh")
+        open(f"{home}/.config/autostart/io.github.ysolo.SaveDesktop.sync.desktop", "w").write(f"[Desktop Entry]\nName=SaveDesktop (Synchronization)\nType=Application\nExec=sh {DATA}/savedesktop-synchronization.sh")
 
-        [os.remove(path) for path in [f"{home}/.config/autostart/io.github.vikdevelop.SaveDesktop.Backup.desktop", f"{home}/.config/autostart/io.github.vikdevelop.SaveDesktop.Flatpak.desktop"] if os.path.exists(path)]
+        [os.remove(path) for path in [f"{home}/.config/autostart/io.github.ysolo.SaveDesktop.Backup.desktop", f"{home}/.config/autostart/io.github.ysolo.SaveDesktop.Flatpak.desktop"] if os.path.exists(path)]
 
         print("Automatic connection to the cloud folder has been set up.")
     else:

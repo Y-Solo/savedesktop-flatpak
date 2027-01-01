@@ -10,7 +10,7 @@ from savedesktop.globals import *
 class ShortcutsWindow:
     def __init__(self, parent_window):
         self.builder = Gtk.Builder()
-        self.builder.add_from_resource("/io/github/vikdevelop/SaveDesktop/gui/templates/shortcuts_window.ui")
+        self.builder.add_from_resource("/io/github/ysolo/SaveDesktop/gui/templates/shortcuts_window.ui")
 
         # Get the dialog instance from Builder
         self.dialog = self.builder.get_object("SaveDesktopShortcutsDialog")
@@ -22,7 +22,7 @@ class ShortcutsWindow:
 class SaveDesktopApp(Adw.Application):
     def __init__(self, **kwargs):
         super().__init__(**kwargs, flags=Gio.ApplicationFlags.HANDLES_OPEN,
-                         application_id="io.github.vikdevelop.SaveDesktop")
+                         application_id="io.github.ysolo.SaveDesktop")
         self.create_action('save-config', self.call_saving_config, ["<primary>s"])
         self.create_action('import-config', self.call_importing_config, ["<primary>o"])
         self.create_action('ms-dialog', self.call_ms_dialog, ["<primary><shift>m"])
@@ -118,7 +118,7 @@ class SaveDesktopApp(Adw.Application):
             developers=["vikdevelop https://github.com/vikdevelop"],
             artists=["Brage Fuglseth"],
             version=app_version,
-            application_icon="io.github.vikdevelop.SaveDesktop",
+            application_icon="io.github.ysolo.SaveDesktop",
             release_notes=f"<p>https://github.com/vikdevelop/SaveDesktop/releases/tag/{app_version}</p>",
         )
 

@@ -20,6 +20,6 @@ class ResetDialog(Adw.AlertDialog):
 
     def reset_dialog_closed(self, w, response):
         if response == "reset":
-            subprocess.run(["gsettings", "reset-recursively", "io.github.vikdevelop.SaveDesktop"])
+            subprocess.run(["gsettings", "reset-recursively", "io.github.ysolo.SaveDesktop"])
             shutil.rmtree(DATA)
             os.execv(sys.executable, [sys.executable] + sys.argv)

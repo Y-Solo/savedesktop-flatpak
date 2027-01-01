@@ -68,6 +68,6 @@ body:
     id: output
     attributes:
       label: "Output from the Terminal"
-      description: "Open the Terminal app (Ctrl+Alt+T or find it in the apps' menu) and run the flatpak run io.github.vikdevelop.SaveDesktop command (alternatively, add another argument if you run in CLI). Then insert the output below. Please insert full output as text, not a screenshot!"
+      description: "Open the Terminal app (Ctrl+Alt+T or find it in the apps' menu) and run the flatpak run io.github.ysolo.SaveDesktop command (alternatively, add another argument if you run in CLI). Then insert the output below. Please insert full output as text, not a screenshot!"
     validations:
       required: true
