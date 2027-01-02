@@ -113,7 +113,10 @@ class FlatpakDataTarTest(_TempDirTest):
         os.mkdir("Flatpak_Apps")
         patches = (
             mock.patch.object(DE_CONFIG, "home", self.home),
-            mock.patch.object(DE_CONFIG, "settings", {"disabled-flatpak-apps-data": []}),
+            mock.patch.object(
+                DE_CONFIG, "settings",
+                {"disabled-flatpak-apps-data": [], "exclude-steam-games": True},
+            ),
         )
         for patch in patches:
             patch.start()

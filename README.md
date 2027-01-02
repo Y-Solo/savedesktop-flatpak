@@ -48,16 +48,14 @@ flatpak uninstall --user --delete-data io.github.vikdevelop.SaveDesktop
 
 > Le fork utilise un nouvel identifiant : ses propres préférences Save Desktop
 > (sauvegarde périodique, etc.) repartent des valeurs par défaut. Les archives
-> `.sdar` / `.sd.zip` existantes restent lisibles et importables.
+> créées avec cette version sont autonomes (plan Flatpak + clés GPG incluses) ;
+> les anciennes archives sans clés GPG doivent être refaites.
 
 ## Différences avec Save Desktop
 
 ### Flatpaks : plan de restauration complet
 
-En plus des listes historiques `Flatpak_Apps/installed_flatpaks.sh` et
-`Flatpak_Apps/installed_user_flatpaks.sh` (toujours générées pour rester
-compatible avec les anciennes archives), la sauvegarde écrit
-`Flatpak_Apps/flatpaks.json` :
+La sauvegarde écrit un unique plan `Flatpak_Apps/flatpaks.json` :
 
 ```json
 {
@@ -76,7 +74,12 @@ compatible avec les anciennes archives), la sauvegarde écrit
   ],
   "remotes": {
     "user": [
-      { "name": "concat", "url": "https://Y-Solo.github.io/concat-flatpak/", "prio": 1 }
+      {
+        "name": "concat",
+        "url": "https://Y-Solo.github.io/concat-flatpak/",
+        "prio": 1,
+        "key": "keys/user_concat.gpg"
+      }
     ],
     "system": []
   }
@@ -87,12 +90,10 @@ compatible avec les anciennes archives), la sauvegarde écrit
   avec URL, priorité et options (`no-gpg-verify`, `no-enumerate`, `disabled`,
   `filtered`), ainsi que leurs clés GPG (`~/.local/share/flatpak/repo/*.trustedkeys.gpg`
   copiées dans `Flatpak_Apps/keys/`). L'import ré-ajoute les remotes utilisateur
-  manquants avec leur clé avant d'installer les applications ; pour les anciennes
-  archives sans clé, il utilise le fichier `<remote>.flatpakrepo` du dépôt.
+  manquants avec leur clé archivée avant d'installer les applications.
 - **Référence exacte** : chaque application est installée depuis son dépôt
   d'origine avec son `ref` complet (`app/<id>/<arch>/<branche>`), ce qui couvre
-  aussi `org.electronjs.Electron2.BaseApp` et les branches non stables. Un
-  repli sur Flathub est tenté si le dépôt d'origine échoue.
+  aussi `org.electronjs.Electron2.BaseApp` et les branches non stables.
 - **Bundles locaux** : une application dont le dépôt d'origine n'a pas d'URL
   (ex. `gerberino-origin`) est exportée en `.flatpak` dans
   `Flatpak_Apps/bundles/` avec `flatpak build-bundle`, puis réinstallée depuis
@@ -114,8 +115,8 @@ compatible avec les anciennes archives), la sauvegarde écrit
   cette exclusion (clé GSettings `exclude-steam-games`, active par défaut).
 
 Le plan est lu par `flatpaks_installer.py` lancé au premier login après
-l'import ; les anciennes archives sans `flatpaks.json` retombent sur les
-listes `installed_*.sh`.
+l'import. Il n'existe qu'un seul format : une archive sans `flatpaks.json` ou
+sans clé GPG archivée ne restaure pas les applications Flatpak concernées.
 
 ### Fonds d'écran référencés par dconf
 

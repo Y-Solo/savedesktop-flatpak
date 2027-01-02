@@ -13,7 +13,6 @@ Save Desktop runs inside its own Flatpak sandbox.
 
 from __future__ import annotations
 
-import configparser
 import json
 import os
 import re
@@ -55,8 +54,6 @@ def parse_apps(output):
             continue
         parts = line.split("\t")
         if len(parts) < 6:
-            parts = line.split()
-        if len(parts) < 6:
             continue
         app_id, arch, branch, installation, origin, ref = parts[:6]
         ref = ref.strip()
@@ -86,10 +83,7 @@ def parse_remotes(output, installation):
         if not name:
             continue
         opts = [o.strip() for o in options.split(",") if o.strip()]
-        try:
-            prio_value = int(prio)
-        except ValueError:
-            prio_value = 1
+        prio_value = int(prio) if prio else 1
         remotes.append({
             "name": name,
             "url": url,
@@ -105,72 +99,19 @@ def parse_remotes(output, installation):
     return remotes
 
 
-def _fallback_scan_apps(home=None):
-    """Read installed apps from disk if the Flatpak CLI is unavailable."""
-    home = Path(home or Path.home())
-    roots = [
-        (Path("/var/lib/flatpak"), "system"),
-        (home / ".local/share/flatpak", "user"),
-    ]
-    apps = []
-    for root, installation in roots:
-        app_dir = root / "app"
-        if not app_dir.is_dir():
-            continue
-        for app_path in sorted(app_dir.iterdir()):
-            if not app_path.is_dir():
-                continue
-            for arch_path in app_path.iterdir():
-                if not arch_path.is_dir():
-                    continue
-                for branch_path in arch_path.iterdir():
-                    if not (branch_path / "active").exists():
-                        continue
-                    app_id = app_path.name
-                    arch = arch_path.name
-                    branch = branch_path.name
-                    origin = "flathub"
-                    try:
-                        deploy = (branch_path / "active" / "deploy").read_bytes()
-                        match = re.search(rb"([A-Za-z0-9._-]+-origin|[A-Za-z0-9._-]+)", deploy)
-                        if match:
-                            origin = match.group(1).decode("utf-8", "replace")
-                    except OSError:
-                        pass
-                    apps.append({
-                        "id": app_id,
-                        "arch": arch,
-                        "branch": branch,
-                        "installation": installation,
-                        "origin": origin,
-                        "ref": f"app/{app_id}/{arch}/{branch}",
-                    })
-    return apps
-
-
-def read_apps(runner=_default_runner, home=None):
-    try:
-        output = _run_text(runner, ["list", "--app", f"--columns={LIST_COLUMNS}"])
-        apps = parse_apps(output)
-        if apps or output == "":
-            return apps
-    except Exception as exc:  # pragma: no cover - defensive fallback
-        print(f"[WARN] flatpak list failed: {exc}")
-    return _fallback_scan_apps(home)
+def read_apps(runner=_default_runner):
+    output = _run_text(runner, ["list", "--app", f"--columns={LIST_COLUMNS}"])
+    return parse_apps(output)
 
 
 def read_remotes(runner=_default_runner):
     remotes = {}
     for installation in ("user", "system"):
-        try:
-            output = _run_text(runner, [
-                "remotes", f"--{installation}", "--show-disabled",
-                f"--columns={REMOTES_COLUMNS}",
-            ])
-            remotes[installation] = parse_remotes(output, installation)
-        except Exception as exc:  # pragma: no cover - defensive fallback
-            print(f"[WARN] flatpak remotes --{installation} failed: {exc}")
-            remotes[installation] = []
+        output = _run_text(runner, [
+            "remotes", f"--{installation}", "--show-disabled",
+            f"--columns={REMOTES_COLUMNS}",
+        ])
+        remotes[installation] = parse_remotes(output, installation)
     return remotes
 
 
@@ -305,12 +246,12 @@ def build_bundle(app, output_dir, runner=_default_runner, home=None):
 
 
 def save_flatpaks(output_dir="Flatpak_Apps", disabled=(), runner=_default_runner, home=None):
-    """Write flatpaks.json, legacy install scripts and local bundles."""
+    """Write flatpaks.json, GPG keys and local bundles for the Flatpak plan."""
     output_dir = Path(output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
     disabled = set(disabled or ())
 
-    apps = [app for app in read_apps(runner, home=home) if app["id"] not in disabled]
+    apps = [app for app in read_apps(runner) if app["id"] not in disabled]
     remotes = save_remote_keys(read_remotes(runner), output_dir, home=home)
 
     for app in apps:
@@ -339,16 +280,5 @@ def save_flatpaks(output_dir="Flatpak_Apps", disabled=(), runner=_default_runner
     with open(output_dir / "flatpaks.json", "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False, indent=2)
         f.write("\n")
-
-    # Legacy lists, still used by older Save Desktop versions and by the
-    # archive items dialog (which looks for installed*.sh files).
-    for installation, filename in (
-        ("system", "installed_flatpaks.sh"),
-        ("user", "installed_user_flatpaks.sh"),
-    ):
-        with open(output_dir / filename, "w", encoding="utf-8") as f:
-            for app in apps:
-                if app["installation"] == installation:
-                    f.write(f"flatpak install --{installation} {app['id']} -y\n")
 
     return data

@@ -160,11 +160,9 @@ class FlatpakSaveTest(unittest.TestCase):
         self.assertEqual(user_remotes["local-origin"]["key"], "keys/user_local-origin.gpg")
         self.assertEqual((out / user_remotes["local-origin"]["key"]).read_bytes(), b"fake-gpg-key")
 
-        # Legacy scripts remain available for upstream Save Desktop.
-        self.assertIn("flatpak install --user org.example.Flathub -y",
-                      (out / "installed_user_flatpaks.sh").read_text())
-        self.assertNotIn("org.example.System",
-                         (out / "installed_flatpaks.sh").read_text())
+        # Only the JSON plan is written (no legacy shell lists).
+        self.assertFalse((out / "installed_flatpaks.sh").exists())
+        self.assertFalse((out / "installed_user_flatpaks.sh").exists())
         saved = json.loads((out / "flatpaks.json").read_text())
         self.assertEqual(saved["schema"], 1)
 

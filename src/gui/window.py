@@ -615,35 +615,16 @@ class MainWindow(Adw.ApplicationWindow):
                     password = f.read().strip()
 
             # Send the password on stdin to keep it out of the process list
-            for name in ("installed_flatpaks.sh", "installed_user_flatpaks.sh", "flatpaks.json"):
-                subprocess.run(["7z", "x", "-y", self.archive_name, f"Flatpak_Apps/{name}", f"-o{CACHE}/workspace"], input=f"{password}\n", text=True)
-
-            workspace_apps = f"{CACHE}/workspace/Flatpak_Apps"
-            app_ids = []
-
-            # New plan format (Y-Solo fork): complete app metadata
-            json_path = f"{workspace_apps}/flatpaks.json"
-            if os.path.exists(json_path):
-                try:
-                    with open(json_path, encoding="utf-8") as fl_json:
-                        data = json.load(fl_json)
-                    app_ids.extend(
-                        app["id"] for app in data.get("apps", [])
-                        if isinstance(app, dict) and app.get("id")
-                    )
-                except (OSError, ValueError):
-                    pass
-
-            # Legacy lists (upstream Save Desktop archives)
-            for name, installation in (("installed_user_flatpaks.sh", "--user"), ("installed_flatpaks.sh", "--system")):
-                script_path = f"{workspace_apps}/{name}"
-                if os.path.exists(script_path):
-                    with open(script_path) as fl_script:
-                        app_ids.extend(re.findall(rf'{installation}\s+([^\s]+)', fl_script.read()))
-
-            # Merge lists into a set (removes duplicates) and convert back to a list
-            self.flatpak_apps = list(set(app_ids))
-        except FileNotFoundError:
+            subprocess.run(
+                ["7z", "x", "-y", self.archive_name, "Flatpak_Apps/flatpaks.json",
+                 f"-o{CACHE}/workspace"],
+                input=f"{password}\n", text=True, check=True,
+            )
+            plan_path = f"{CACHE}/workspace/Flatpak_Apps/flatpaks.json"
+            with open(plan_path, encoding="utf-8") as fl_json:
+                data = json.load(fl_json)
+            self.flatpak_apps = [app["id"] for app in data["apps"]]
+        except (FileNotFoundError, subprocess.CalledProcessError, ValueError, KeyError):
             self.flatpak_apps = None
 
     def _show_items_dialog(self):

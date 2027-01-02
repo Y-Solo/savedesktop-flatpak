@@ -2,11 +2,11 @@
 """Post-login Flatpak installer for the Y-Solo fork of Save Desktop.
 
 Runs on the host (started by the autostart entry created during import).
-Supports the new ``Flatpak_Apps/flatpaks.json`` plan (exact refs, origins,
-remotes and local bundles) and falls back to the legacy ``installed_*.sh``
-lists written by upstream Save Desktop.
+Reads the ``Flatpak_Apps/flatpaks.json`` restore plan written by
+``flatpak_backup.save_flatpaks``: exact refs, origins, archived remote GPG
+keys and local bundles.
 """
-import os, subprocess, shutil, json, time
+import os, subprocess, shutil, json
 from pathlib import Path
 
 CACHE_FLATPAK = f"{Path.home()}/.var/app/io.github.ysolo.SaveDesktop/cache/tmp/workspace"
@@ -24,46 +24,20 @@ if environment:
         os.system("gsettings set org.gnome.shell disable-user-extensions false")
 
 
-def parse_legacy_scripts(disabled_flatpaks):
-    """Read the old installed_flatpaks.sh / installed_user_flatpaks.sh lists."""
-    desired = {}
-    files_to_check = ['Flatpak_Apps/installed_flatpaks.sh', 'Flatpak_Apps/installed_user_flatpaks.sh'] if os.path.exists("Flatpak_Apps") else ['installed_flatpaks.sh', 'installed_user_flatpaks.sh']
-    for file in files_to_check:
-        if os.path.exists(file):
-            with open(file, 'r') as f:
-                for line in f.readlines():
-                    if 'flatpak' in line and 'install' in line:
-                        parts = line.split()
-                        app_id = next((p for p in parts if "." in p and not p.startswith("-")), None)
-                        if app_id and app_id not in disabled_flatpaks:
-                            desired[app_id] = {
-                                "id": app_id,
-                                "method": "--user" if "--user" in parts else "--system",
-                                "origin": "flathub",
-                                "ref": None,
-                                "bundle": None,
-                            }
-    return desired, {"user": [], "system": []}
-
-
 def load_plan(disabled_flatpaks):
-    """Load the Flatpak restore plan (JSON or legacy shell lists)."""
-    json_candidates = [Path("Flatpak_Apps/flatpaks.json"), Path("flatpaks.json")]
-    json_path = next((p for p in json_candidates if p.is_file()), None)
-    if json_path is None:
-        return parse_legacy_scripts(disabled_flatpaks)
+    """Load the Flatpak restore plan from Flatpak_Apps/flatpaks.json."""
+    json_path = Path("Flatpak_Apps/flatpaks.json")
+    if not json_path.is_file():
+        print(f"[ERR] Missing restore plan: {json_path}", flush=True)
+        return {}, {"user": [], "system": []}
 
-    try:
-        data = json.loads(json_path.read_text(encoding="utf-8"))
-    except (OSError, ValueError) as exc:
-        print(f"[WARN] Could not read {json_path}: {exc}", flush=True)
-        return parse_legacy_scripts(disabled_flatpaks)
-
+    data = json.loads(json_path.read_text(encoding="utf-8"))
     base_dir = json_path.parent
+
     desired = {}
-    for app in data.get("apps", []):
-        app_id = app.get("id")
-        if not app_id or app_id in disabled_flatpaks:
+    for app in data["apps"]:
+        app_id = app["id"]
+        if app_id in disabled_flatpaks:
             continue
         bundle = None
         if app.get("bundle"):
@@ -74,25 +48,22 @@ def load_plan(disabled_flatpaks):
                 print(f"[WARN] Saved Flatpak bundle not found for {app_id}: {candidate}", flush=True)
         desired[app_id] = {
             "id": app_id,
-            "method": "--user" if app.get("installation") == "user" else "--system",
-            "origin": app.get("origin") or "flathub",
-            "ref": app.get("ref"),
+            "method": "--user" if app["installation"] == "user" else "--system",
+            "origin": app["origin"],
+            "ref": app["ref"],
             "bundle": bundle,
         }
 
-    # Resolve archived GPG keys (new archives) relative to Flatpak_Apps/.
-    remotes = data.get("remotes", {"user": [], "system": []}) or {}
-    resolved_remotes = {}
+    remotes = {"user": [], "system": []}
     for installation in ("user", "system"):
-        resolved = []
-        for remote in remotes.get(installation, []) or []:
+        for remote in data["remotes"].get(installation, []):
             item = dict(remote)
-            key_rel = item.get("key")
-            key_path = (base_dir / key_rel).resolve() if key_rel else None
-            item["_key_file"] = str(key_path) if key_path and key_path.is_file() else None
-            resolved.append(item)
-        resolved_remotes[installation] = resolved
-    return desired, resolved_remotes
+            if item.get("key"):
+                key_path = (base_dir / item["key"]).resolve()
+                if key_path.is_file():
+                    item["key_file"] = str(key_path)
+            remotes[installation].append(item)
+    return desired, remotes
 
 
 def ensure_flathub_user_remote():
@@ -115,103 +86,58 @@ def existing_remote_names():
     return names
 
 
-def _remote_add(args):
-    return subprocess.run(
-        ["flatpak", "remote-add", "--user", "--if-not-exists", *args],
-        capture_output=True, text=True,
-    )
-
-
 def ensure_remotes(remotes, existing=None):
-    """Add saved user remotes that are not configured on this machine yet.
-
-    Custom remotes are signed: adding them by their raw repository URL without
-    their GPG key makes Flatpak reject the summary and no app from that remote
-    can be installed.  We therefore import the archived key when available
-    (new archives), otherwise add the remote from its ``<name>.flatpakrepo``
-    file which carries the public key (works for older archives too).
-    """
+    """Add saved user remotes (with their archived GPG key) when missing."""
     existing = set(existing or ())
-    user_remotes = remotes.get("user", []) if isinstance(remotes, dict) else []
-    for remote in user_remotes:
-        name = remote.get("name")
+    for remote in remotes.get("user", []):
+        name = remote["name"]
         url = (remote.get("url") or "").strip()
-        if not name or not url or name == "flathub" or name in existing:
+        if not url or name == "flathub" or name in existing:
             continue
-        options = remote.get("options", {}) or {}
-        cmd_options = []
+
+        options = remote.get("options", {})
+        cmd = ["flatpak", "remote-add", "--user", "--if-not-exists"]
         if options.get("no-gpg-verify"):
-            cmd_options.append("--no-gpg-verify")
+            cmd.append("--no-gpg-verify")
+        elif remote.get("key_file"):
+            cmd.append(f"--gpg-import={remote['key_file']}")
+        else:
+            print(f"[WARN] No GPG key archived for remote {name}; skipping", flush=True)
+            continue
         if options.get("no-enumerate"):
-            cmd_options.append("--no-enumerate")
+            cmd.append("--no-enumerate")
         if options.get("disabled"):
-            cmd_options.append("--disable")
-        try:
-            prio = int(remote.get("prio", 1))
-        except (TypeError, ValueError):
-            prio = 1
-        if prio != 1:
-            cmd_options.append(f"--prio={prio}")
+            cmd.append("--disable")
+        if remote["prio"] != 1:
+            cmd.append(f"--prio={remote['prio']}")
+        cmd.extend([name, url])
 
         print(f"[REMOTE] Adding {name} ({url})", flush=True)
-        attempts = []
-        key_file = remote.get("_key_file")
-        if key_file:
-            attempts.append((f"{name} (clé GPG archivée)", [*cmd_options, f"--gpg-import={key_file}", name, url]))
-        if not options.get("no-gpg-verify"):
-            # Y-Solo repos publish <name>.flatpakrepo next to the OSTree repo.
-            flatpakrepo_url = f"{url.rstrip('/')}/{name}.flatpakrepo"
-            attempts.append((f"{name} (depuis {flatpakrepo_url})", [name, flatpakrepo_url]))
-        attempts.append((name, [*cmd_options, name, url]))
-
-        last_error = ""
-        added = False
-        for label, args in attempts:
-            proc = _remote_add(args)
-            if proc.returncode == 0:
-                existing.add(name)
-                added = True
-                break
-            last_error = (proc.stderr or proc.stdout or "").strip()
-        if added:
-            continue
-        print(f"[WARN] Could not add remote {name}: {last_error}", flush=True)
+        proc = subprocess.run(cmd, capture_output=True, text=True)
+        if proc.returncode == 0:
+            existing.add(name)
+        else:
+            print(f"[WARN] Could not add remote {name}: {(proc.stderr or proc.stdout).strip()}", flush=True)
     return existing
 
 
-def _ref_for(info):
-    ref = info.get("ref") or info["id"]
-    if ref.startswith("app/"):
-        return ref
-    if ref.count("/") == 2:
-        return f"app/{ref}"
-    return ref
-
-
 def install_app(info, known_remotes):
-    """Install one application, trying its saved bundle then its origin."""
+    """Install one application from its saved bundle or its origin remote."""
     method = info["method"]
     app_id = info["id"]
-    ref = _ref_for(info)
 
-    if info.get("bundle"):
+    if info["bundle"]:
         proc = subprocess.run(["flatpak", "install", method, "-y", info["bundle"]])
-        if proc.returncode == 0:
-            return True
-        print(f"[WARN] Bundle install failed for {app_id}, trying its remote", flush=True)
+        return proc.returncode == 0
 
-    remote = info.get("origin") or "flathub"
-    if remote not in known_remotes:
-        remote = "flathub"
+    remote = info["origin"] or "flathub"
+    if remote != "flathub" and remote not in known_remotes:
+        print(f"[WARN] Remote {remote} is not available for {app_id}", flush=True)
+        return False
     if method == "--user" and remote == "flathub":
         ensure_flathub_user_remote()
 
-    proc = subprocess.run(["flatpak", "install", method, "-y", remote, ref])
-    if proc.returncode != 0 and remote != "flathub":
-        print(f"[RETRY] {app_id} from flathub", flush=True)
-        if method == "--user":
-            ensure_flathub_user_remote()
-        proc = subprocess.run(["flatpak", "install", method, "-y", "flathub", ref])
+    proc = subprocess.run(["flatpak", "install", method, "-y", remote, info["ref"]])
     return proc.returncode == 0
 
 
@@ -271,9 +197,7 @@ if dest_dir:
         # Restore Data
         if copy_data:
             print("[COPY] Copying the Flatpak's user data to ~/.var/app", flush=True)
-            if os.path.exists("app"):
-                os.system("cp -au ./app/ ~/.var/")
-            archive_file = "Flatpak_Apps/flatpak-apps-data.tgz" if os.path.exists("Flatpak_Apps/flatpak-apps-data.tgz") else "flatpak-apps-data.tgz"
+            archive_file = "Flatpak_Apps/flatpak-apps-data.tgz"
             if os.path.exists(archive_file):
                 tar_cmd = ["tar", "-xzf", archive_file, "-C", f"{Path.home()}/.var"]
                 for d_app in disabled_flatpaks:

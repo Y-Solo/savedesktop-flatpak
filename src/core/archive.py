@@ -209,7 +209,7 @@ class Unpack:
         ".xml", ".ini", ".conf", ".cfg", ".desktop", ".json", ".vdf", ".xbel",
     )
 
-    def _replace_home_in_files(self, root, home, patterns=None):
+    def _replace_home_in_files(self, root, home):
         # Define a regular expression as binary (prefix "b")
         regex = re.compile(br"""(?:/var)?/home/[^/\s'"\\<>]+(?=/|['"<>\s]|$)""")
         # Convert the target path to bytes in UTF-8 encoding (which is the most common encoding for paths)
@@ -217,12 +217,10 @@ class Unpack:
 
         for dirpath, _, filenames in os.walk(root):
             for filename in filenames:
-                is_config = (
+                if not (
                     filename in self.TEXT_CONFIG_NAMES
                     or filename.endswith(self.TEXT_CONFIG_SUFFIXES)
-                    or (patterns is not None and filename.endswith(patterns))
-                )
-                if not is_config:
+                ):
                     continue
                 path = os.path.join(dirpath, filename)
 
